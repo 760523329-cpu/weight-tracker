@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>减肥打卡</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: #f5f5f7;
+    color: #1d1d1f;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+  }
+  .app {
+    max-width: 720px;
+    width: 100%;
+    padding: 32px 20px 64px;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .subtitle {
+    font-size: 14px;
+    color: #86868b;
+    margin-bottom: 28px;
+  }
+
+  /* Stats bar */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .stat-card .label {
+    font-size: 12px;
+    color: #86868b;
+    margin-bottom: 4px;
+  }
+  .stat-card .value {
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .stat-card .value .unit { font-size: 14px; font-weight: 400; color: #86868b; }
+  .stat-card .change { font-size: 13px; margin-top: 2px; }
+  .stat-card .change.down { color: #30b158; }
+  .stat-card .change.up { color: #e74c3c; }
+  .stat-card .change.same { color: #86868b; }
+
+  /* Chart */
+  .chart-wrap {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px 16px 12px;
+    margin-bottom: 28px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .chart-wrap canvas { display: block; width: 100% !important; max-height: 280px; }
+
+  /* Form */
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+  .input-row input, .input-row button {
+    height: 44px;
+    border-radius: 10px;
+    font-size: 15px;
+    border: 1px solid #d2d2d7;
+    outline: none;
+  }
+  .input-row input[type="date"] {
+    flex: 0 0 150px;
+    padding: 0 12px;
+    background: #fff;
+  }
+  .input-row input[type="number"] {
+    flex: 0 0 110px;
+    padding: 0 12px;
+    background: #fff;
+  }
+  .input-row input[type="number"]::-webkit-inner-spin-button { opacity: 1; }
+  .input-row button {
+    flex: 0 0 80px;
+    border: none;
+    background: #007aff;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .input-row button:hover { background: #0062cc; }
+  .input-row button:disabled { opacity: .4; cursor: default; }
+
+  /* Table */
+  .section-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-title .clear-btn {
+    font-size: 13px;
+    color: #e74c3c;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .section-title .clear-btn:hover { background: rgba(231,76,60,.08); }
+  .table-wrap {
+    background: #fff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th {
+    text-align: left;
+    padding: 10px 14px;
+    font-weight: 600;
+    color: #86868b;
+    font-size: 12px;
+    border-bottom: 1px solid #e8e8ed;
+  }
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #f0f0f2;
+  }
+  tr:last-child td { border-bottom: none; }
+  td .diff { font-size: 12px; margin-left: 6px; }
+  td .diff.down { color: #30b158; }
+  td .diff.up { color: #e74c3c; }
+  td .diff.same { color: #86868b; }
+  .row-actions button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #86868b;
+  }
+  .row-actions .del:hover { color: #e74c3c; background: rgba(231,76,60,.08); }
+  .empty-msg {
+    padding: 32px 14px;
+    text-align: center;
+    color: #86868b;
+    font-size: 14px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1d1d1f;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity .3s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 500px) {
+    .app { padding: 20px 14px 48px; }
+    .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-card { padding: 12px 8px; }
+    .stat-card .value { font-size: 18px; }
+    .input-row input[type="date"] { flex: 1 1 140px; }
+    .input-row input[type="number"] { flex: 1 1 90px; }
+    .input-row button { flex: 0 0 70px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>🏋️ 减肥打卡</h1>
+  <p class="subtitle">记录每天的体重变化</p>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="label">最新体重</div>
+      <div class="value" id="stat-current">-- <span class="unit">kg</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="label">初始体重</div>
+      <div class="value" id="stat-start">-- <span class="unit">kg</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="label">已减</div>
+      <div class="value" id="stat-change"><span id="stat-change-val">--</span> <span class="unit">kg</span></div>
+      <div class="change" id="stat-change-dir"></div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-wrap">
+    <canvas id="weightChart"></canvas>
+  </div>
+
+  <!-- Input -->
+  <div class="input-row">
+    <input type="date" id="input-date">
+    <input type="number" id="input-weight" placeholder="体重 (kg)" step="0.1" min="20" max="300">
+    <button id="btn-save">记录</button>
+  </div>
+
+  <!-- History -->
+  <div class="section-title">
+    <span>打卡记录</span>
+    <button class="clear-btn" id="btn-clear">清空全部</button>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>日期</th><th>体重</th><th>较前日</th><th></th></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'weight_logs';
+let chart = null;
+
+// ---- Data helpers ----
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
+}
+function saveData(data) { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+// ---- Toast ----
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+// ---- Format date ----
+function fmtDate(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  const m = String(d.getMonth()+1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return m + '/' + day;
+}
+function fmtDateFull(iso) {
+  const d = new Date(iso + 'T00:00:00');
+  return d.getFullYear() + '年' + (d.getMonth()+1) + '月' + d.getDate() + '日';
+}
+
+// ---- Stats ----
+function updateStats(data) {
+  const sorted = [...data].sort((a,b) => a.date.localeCompare(b.date));
+  const len = sorted.length;
+  document.getElementById('stat-current').innerHTML = len ? `${sorted[len-1].weight} <span class="unit">kg</span>` : '-- <span class="unit">kg</span>';
+  document.getElementById('stat-start').innerHTML = len ? `${sorted[0].weight} <span class="unit">kg</span>` : '-- <span class="unit">kg</span>';
+  if (len >= 2) {
+    const diff = sorted[len-1].weight - sorted[0].weight;
+    const abs = Math.abs(diff).toFixed(1);
+    const sign = diff <= 0 ? '减' : '增';
+    document.getElementById('stat-change-val').textContent = abs;
+    const dirEl = document.getElementById('stat-change-dir');
+    if (diff < 0) {
+      dirEl.className = 'change down';
+      dirEl.textContent = `↓ ${abs} kg 继续加油！`;
+    } else if (diff > 0) {
+      dirEl.className = 'change up';
+      dirEl.textContent = `↑ ${abs} kg 注意控制`;
+    } else {
+      dirEl.className = 'change same';
+      dirEl.textContent = '持平';
+    }
+  } else if (len === 1) {
+    document.getElementById('stat-change-val').textContent = '--';
+    const dirEl = document.getElementById('stat-change-dir');
+    dirEl.className = 'change same';
+    dirEl.textContent = '第一天，加油！';
+  } else {
+    document.getElementById('stat-change-val').textContent = '--';
+    document.getElementById('stat-change-dir').className = 'change same';
+    document.getElementById('stat-change-dir').textContent = '';
+  }
+}
+
+// ---- Chart ----
+function renderChart(data) {
+  const sorted = [...data].sort((a,b) => a.date.localeCompare(b.date));
+  const labels = sorted.map(d => fmtDate(d.date));
+  const values = sorted.map(d => d.weight);
+  const ctx = document.getElementById('weightChart').getContext('2d');
+  if (chart) { chart.destroy(); }
+  if (!sorted.length) {
+    chart = new Chart(ctx, {
+      type: 'line',
+      data: { labels: [], datasets: [] },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+    return;
+  }
+  const minVal = Math.min(...values);
+  const maxVal = Math.max(...values);
+  const pad = Math.max((maxVal - minVal) * 0.15 || 1, 0.5);
+
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: '体重 (kg)',
+        data: values,
+        borderColor: '#007aff',
+        backgroundColor: 'rgba(0,122,255,.08)',
+        borderWidth: 2.5,
+        pointRadius: 4,
+        pointBackgroundColor: '#007aff',
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2,
+        fill: true,
+        tension: .3,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: {
+          min: minVal - pad,
+          max: maxVal + pad,
+          ticks: { callback: v => v.toFixed(1) }
+        },
+        x: {
+          ticks: { maxTicksLimit: 10 }
+        }
+      },
+      interaction: { intersect: false, mode: 'index' }
+    }
+  });
+}
+
+// ---- Table ----
+function updateTable(data) {
+  const sorted = [...data].sort((a,b) => b.date.localeCompare(a.date));
+  const tbody = document.getElementById('tbody');
+  if (!sorted.length) {
+    tbody.innerHTML = '<tr><td colspan="4"><div class="empty-msg">还没有打卡记录，开始记录吧 💪</div></td></tr>';
+    return;
+  }
+  const dateMap = {};
+  data.forEach(d => { dateMap[d.date] = d.weight; });
+  let html = '';
+  for (let i = 0; i < sorted.length; i++) {
+    const d = sorted[i];
+    const prevDate = new Date(d.date + 'T00:00:00');
+    prevDate.setDate(prevDate.getDate() - 1);
+    const prevKey = prevDate.toISOString().slice(0,10);
+    const prevWeight = dateMap[prevKey];
+    let diffHtml = '<span class="diff same">—</span>';
+    if (prevWeight !== undefined) {
+      const diff = (d.weight - prevWeight).toFixed(1);
+      if (diff > 0) diffHtml = `<span class="diff up">+${diff}</span>`;
+      else if (diff < 0) diffHtml = `<span class="diff down">${diff}</span>`;
+      else diffHtml = `<span class="diff same">±0</span>`;
+    }
+    html += `<tr>
+      <td>${fmtDateFull(d.date)}</td>
+      <td><strong>${d.weight}</strong> kg</td>
+      <td>${diffHtml}</td>
+      <td class="row-actions"><button class="del" data-date="${d.date}">删除</button></td>
+    </tr>`;
+  }
+  tbody.innerHTML = html;
+  tbody.querySelectorAll('.del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const date = btn.dataset.date;
+      const data = loadData();
+      const idx = data.findIndex(d => d.date === date);
+      if (idx !== -1) {
+        data.splice(idx, 1);
+        saveData(data);
+        refreshAll(data);
+        showToast('已删除 ' + fmtDateFull(date) + ' 的记录');
+      }
+    });
+  });
+}
+
+// ---- Refresh ----
+function refreshAll(data) {
+  updateStats(data);
+  renderChart(data);
+  updateTable(data);
+}
+
+// ---- Save ----
+function handleSave() {
+  const dateEl = document.getElementById('input-date');
+  const weightEl = document.getElementById('input-weight');
+  const date = dateEl.value;
+  const weight = parseFloat(weightEl.value);
+  if (!date) { showToast('请选择日期'); return; }
+  if (isNaN(weight) || weight <= 0) { showToast('请输入有效体重'); return; }
+  const data = loadData();
+  const existing = data.findIndex(d => d.date === date);
+  if (existing !== -1) {
+    data[existing].weight = weight;
+    showToast('已更新 ' + fmtDateFull(date) + ' 的体重为 ' + weight + ' kg');
+  } else {
+    data.push({ date, weight });
+    showToast('已记录 ' + fmtDateFull(date) + ' 体重 ' + weight + ' kg');
+  }
+  saveData(data);
+  refreshAll(data);
+  weightEl.value = '';
+  weightEl.focus();
+}
+
+// ---- Init ----
+function init() {
+  // Set today's date
+  const today = new Date();
+  document.getElementById('input-date').value = today.toISOString().slice(0,10);
+
+  // Enter key
+  document.getElementById('input-weight').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleSave();
+  });
+  document.getElementById('btn-save').addEventListener('click', handleSave);
+
+  // Clear all
+  document.getElementById('btn-clear').addEventListener('click', () => {
+    if (loadData().length === 0) return;
+    if (confirm('确定清空全部打卡记录吗？此操作不可撤销。')) {
+      saveData([]);
+      refreshAll([]);
+      showToast('已清空全部记录');
+    }
+  });
+
+  const data = loadData();
+  refreshAll(data);
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
